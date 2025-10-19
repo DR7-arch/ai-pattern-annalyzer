@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AI Pattern Analyzer v4 — Online (Neon Fullscreen)</title>
+<style>
+  :root{--bg:#020214;--neon:#00bfff;--muted:#89a0b3}
+  html,body{height:100%;margin:0}
+  body{font-family:Inter,system-ui,Roboto,Arial;background:linear-gradient(180deg,#020214,#000);color:#e8f7ff;display:flex;align-items:center;justify-content:center}
+  .app{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+  .card{width:100%;max-width:980px;background:rgba(255,255,255,0.02);border:1px solid rgba(0,191,255,0.06);border-radius:14px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,0.6)}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  h1{margin:0;color:var(--neon);text-shadow:0 0 12px rgba(0,191,255,0.12)}
+  .grid{display:grid;grid-template-columns:repeat(10,1fr);gap:8px;margin-top:12px}
+  input[type="text"]{width:100%;padding:10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.03);color:inherit;text-align:center;font-family:monospace}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  button{background:transparent;border:1px solid rgba(0,191,255,0.12);color:var(--neon);padding:10px 14px;border-radius:10px;cursor:pointer}
+  #result{margin-top:16px;padding:14px;border-radius:10px;background:linear-gradient(90deg, rgba(0,191,255,0.04), rgba(8,10,30,0.12));min-height:120px;display:flex;align-items:center;justify-content:center;flex-direction:column}
+  #insight{font-family:monospace;font-size:36px;color:var(--neon);letter-spacing:6px;opacity:0;transform:scale(0.9);transition:all .35s ease}
+  footer{margin-top:12px;text-align:center;color:var(--muted);font-size:13px}
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(5,1fr)} }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <header>
+        <div>
+          <h1>AI Pattern Analyzer v4 — Online</h1>
+          <div style="color:var(--muted);font-size:13px">Full-screen neon • OpenAI-powered analysis (gpt-4-turbo)</div>
+        </div>
+        <div style="text-align:right;color:var(--muted);font-size:13px">Made by Rogerio & ChatGPT-AI</div>
+      </header>
+
+      <label style="margin-top:12px;color:var(--muted)">Masukkan 10 data numerik (manual)</label>
+      <div class="grid" id="historyInputs"></div>
+
+      <div class="controls">
+        <button id="analyzeBtn">🔮 Analisis (AI)</button>
+        <button id="shiftBtn">🌀 Geser Otomatis</button>
+        <button id="refreshBtn">🔄 Muat Data</button>
+        <button id="saveBtn">💾 Simpan</button>
+        <button id="copyBtn">📋 Salin Semua</button>
+        <button id="downloadBtn">⬇️ Download .txt</button>
+      </div>
+
+      <div id="result">
+        <div id="insight">—</div>
+        <div id="notes" style="margin-top:10px;color:var(--muted);font-size:13px">Hasil analisis AI akan muncul di sini. Masukkan API Key di konfigurasi.</div>
+      </div>
+    </div>
+    <footer>AI Pattern Analyzer v4 • gpt-4-turbo • Made by Rogerio & ChatGPT-AI</footer>
+  </div>
+
+<script>
+/* CONFIG - edit these before use */
+const OPENAI_API_KEY = "ISI_API_KEY_KAMU_DI_SINI"; // <-- masukkan API key OpenAI-mu
+const MODEL_NAME = "gpt-4-turbo";
+
+const STORAGE_KEY = 'ai_pattern_v4_online';
+const inputsContainer = document.getElementById('historyInputs');
+const inputCount = 10;
+for(let i=0;i<inputCount;i++){
+  const inp = document.createElement('input');
+  inp.type='text'; inp.id='hi'+i; inp.placeholder = (i+1).toString(); inp.addEventListener('input', ()=>{ inp.value = inp.value.replace(/[^0-9\-\.]/g,''); saveState(); });
+  inputsContainer.appendChild(inp);
+}
+
+function loadState(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(raw){
+    try{
+      const p = JSON.parse(raw);
+      if(p.history && p.history.length===inputCount){ p.history.forEach((v,i)=>{ document.getElementById('hi'+i).value = v; }); }
+    }catch(e){}
+  }
+}
+function saveState(){ const arr = Array.from({length:inputCount},(_,i)=>document.getElementById('hi'+i).value || ''); localStorage.setItem(STORAGE_KEY, JSON.stringify({history:arr,updated:new Date().toISOString()})); showToast('Disimpan'); }
+function showToast(msg){ const t=document.createElement('div'); t.textContent=msg; t.style.position='fixed'; t.style.right='18px'; t.style.bottom='18px'; t.style.background='rgba(0,0,0,0.6)'; t.style.color='white'; t.style.padding='8px 12px'; t.style.borderRadius='8px'; document.body.appendChild(t); setTimeout(()=>t.remove(),1400); }
+
+document.getElementById('saveBtn').addEventListener('click', saveState);
+document.getElementById('refreshBtn').addEventListener('click', loadState);
+document.getElementById('shiftBtn').addEventListener('click', ()=>{
+  saveBackup();
+  for(let i=0;i<inputCount-1;i++) document.getElementById('hi'+i).value = document.getElementById('hi'+(i+1)).value || '';
+  document.getElementById('hi'+(inputCount-1)).value = ''; saveState(); animateShift(); showToast('History digeser otomatis');
+});
+function saveBackup(){ const arr = Array.from({length:inputCount},(_,i)=>document.getElementById('hi'+i).value || ''); localStorage.setItem(STORAGE_KEY+'_backup', JSON.stringify({history:arr,time:new Date().toISOString()})); }
+
+document.getElementById('copyBtn').addEventListener('click', ()=>{
+  const arr = Array.from({length:inputCount},(_,i)=>document.getElementById('hi'+i).value || '—');
+  const txt = 'AI Pattern Analyzer (online)\n' + arr.map((v,i)=>'#'+(i+1)+': '+v).join('\n');
+  navigator.clipboard?.writeText(txt).then(()=>showToast('Disalin ke clipboard')).catch(()=>prompt('Salin manual',txt));
+});
+document.getElementById('downloadBtn').addEventListener('click', ()=>{
+  const arr = Array.from({length:inputCount},(_,i)=>document.getElementById('hi'+i).value || '—');
+  const content = 'AI Pattern Analyzer Export\n' + arr.map((v,i)=>'#'+(i+1)+': '+v).join('\n');
+  const blob = new Blob([content], {type:'text/plain'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='pattern_analyzer_online.txt'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+});
+
+async function analyzeOnline(){
+  const arr = Array.from({length:inputCount},(_,i)=>document.getElementById('hi'+i).value || '').filter(x=>x!==''); if(arr.length===0){ showToast('Isi minimal 1 data'); return; }
+  if(!OPENAI_API_KEY || OPENAI_API_KEY==='ISI_API_KEY_KAMU_DI_SINI'){ alert('Masukkan OPENAI_API_KEY di konfigurasi file.'); return; }
+  document.getElementById('insight').textContent = '... thinking'; try{
+    const prompt = `Kamu adalah AI analis pola. Diberikan data numerik berikut (urutan terbaru terakhir):\n${arr.join(', ')}\nBerikan 1) ringkasan pola singkat (2-3 kalimat) 2) satu saran angka/hasil simulatif yang konsisten dengan pola (jika mungkin). Balas hanya JSON: { "summary": "...", "suggestion": "..." }`;
+    const res = await fetch('https://api.openai.com/v1/chat/completions',{ method:'POST', headers:{ 'Content-Type':'application/json','Authorization':'Bearer '+OPENAI_API_KEY }, body: JSON.stringify({ model: MODEL_NAME, messages: [{role:'user', content: prompt}], max_tokens:200, temperature:0.9 }) });
+    const j = await res.json();
+    const txt = j.choices?.[0]?.message?.content || '';
+    // try parse JSON
+    let parsed = null;
+    try{ parsed = JSON.parse(txt); }catch(e){ /* fallback: show raw */ }
+    if(parsed){ document.getElementById('insight').textContent = parsed.suggestion || parsed.summary || txt; document.getElementById('notes').textContent = parsed.summary || ''; document.getElementById('insight').classList.add('show'); } else { document.getElementById('insight').textContent = txt; document.getElementById('notes').textContent = 'Response non-JSON'; document.getElementById('insight').classList.add('show'); }
+    saveBackup(); saveState();
+  }catch(err){ alert('Gagal memanggil API: '+err.message); }
+}
+
+document.getElementById('analyzeBtn').addEventListener('click', analyzeOnline);
+
+function animateShift(){ const el = document.getElementById('insight'); el.classList.remove('show'); el.textContent='—'; setTimeout(()=>el.classList.add('show'),120); }
+
+function loadBackup(){ const raw = localStorage.getItem(STORAGE_KEY+'_backup'); if(raw){ const p = JSON.parse(raw); if(p.history){ p.history.forEach((v,i)=>document.getElementById('hi'+i).value = v); saveState(); showToast('Backup dimuat'); return; } } showToast('Tidak ada backup'); }
+
+function loadInitial(){ loadState(); }
+
+loadInitial();
+</script>
+</body>
+</html>
